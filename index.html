@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Прототип: Платформа "Цифровой Керн"</title>
+    <style>
+        :root {
+            --bg-light: #f4f6f9;
+            --bg-white: #ffffff;
+            --text-dark: #1a2c4e;
+            --text-muted: #6c757d;
+            --accent-blue: #007bff;
+            --border-color: #dee2e6;
+            --green-color: #28a745;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-light); color: var(--text-dark);
+            margin: 0; padding: 20px;
+        }
+        .container { max-width: 1300px; margin: 0 auto; }
+        .main-layout { display: grid; grid-template-columns: 250px 1fr 350px; gap: 20px; }
+        .panel { background-color: var(--bg-white); padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .panel h3 { margin-top: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+
+        /* Левая панель */
+        .sample-info ul { list-style: none; padding: 0; margin: 0; }
+        .sample-info li { margin-bottom: 15px; font-size: 14px; }
+        .sample-info .label { color: var(--text-muted); display: block; }
+        .sample-info .value { font-weight: 600; }
+        .action-btn { width: 100%; padding: 12px; font-size: 16px; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 10px; transition: background-color 0.2s; }
+        #upload-btn { background-color: var(--accent-blue); }
+        #upload-btn:hover { background-color: #0056b3; }
+        #analyze-btn { background-color: var(--green-color); display: none; } /* Скрыта по умолчанию */
+        #analyze-btn:hover { background-color: #218838; }
+        #analyze-btn:disabled { background-color: #6c757d; cursor: not-allowed; }
+
+        /* Центральная панель */
+        .viewer-container { position: relative; width: 100%; height: 500px; background-color: #1a2c4e; border-radius: 8px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .viewer-container img { max-width: 80%; max-height: 80%; transition: transform 0.3s ease-out; cursor: grab; }
+        .viewer-container:hover img { transform: scale(1.05); }
+        .processing-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); display: none; flex-direction: column; justify-content: center; align-items: center; color: white; }
+        .progress-bar { width: 80%; height: 10px; background-color: #555; border-radius: 5px; overflow: hidden; margin-bottom: 15px; }
+        .progress-bar-inner { width: 0%; height: 100%; background-color: var(--accent-blue); transition: width 0.5s; }
+        #processing-status { font-weight: bold; }
+
+        /* Правая панель */
+        .results-list { list-style: none; padding: 0; margin: 0; }
+        .result-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--border-color); }
+        .result-item:last-child { border-bottom: none; }
+        .result-item .name { font-weight: 600; }
+        .result-item .value-digital { font-size: 1.5em; font-weight: bold; color: var(--accent-blue); }
+        .result-item .value-lab { font-size: 0.9em; color: var(--text-muted); }
+        .experiments h4 { margin-top: 25px; margin-bottom: 15px; }
+        .exp-btn { display: block; width: 100%; text-align: left; padding: 12px; background-color: #e9ecef; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 500; margin-bottom: 10px; }
+        .exp-btn:hover { background-color: #dee2e6; }
+        .exp-btn:disabled { background-color: #f8f9fa; color: #6c757d; cursor: not-allowed; }
+        .exp-btn .status { float: right; font-style: italic; color: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Платформа "Цифровой Керн"</h1>
+        <div class="main-layout">
+            <div class="panel sample-info">
+                <h3>Образец</h3>
+                <ul>
+                    <li><span class="label">Скважина:</span> <span class="value" id="sample-well">724-Бис</span></li>
+                    <li><span class="label">Месторождение:</span> <span class="value" id="sample-field">Западное</span></li>
+                    <li><span class="label">Глубина отбора:</span> <span class="value" id="sample-depth">2845.5 м</span></li>
+                </ul>
+                <input type="file" id="file-input" accept="image/*" style="display: none;">
+                <button class="action-btn" id="upload-btn">📤 Загрузить новый скан</button>
+                <button class="action-btn" id="analyze-btn">🚀 Анализировать</button>
+            </div>
+
+            <div class="panel">
+                <h3>3D-модель (срез томограммы)</h3>
+                <div class="viewer-container">
+                    <img id="core-image" src="https://i.imgur.com/uRj0LhM.png" alt="3D модель керна">
+                    <div class="processing-overlay" id="processing-overlay">
+                        <div class="progress-bar"><div class="progress-bar-inner" id="progress-bar-inner"></div></div>
+                        <span id="processing-status">Идет анализ...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Результаты анализа</h3>
+                <ul class="results-list">
+                    <li class="result-item">
+                        <div>
+                            <div class="name">Пористость, %</div>
+                            <div class="value-lab">Лаборатория: ~18.5% (3 недели)</div>
+                        </div>
+                        <div class="value-digital" id="porosity-result">--</div>
+                    </li>
+                    <li class="result-item">
+                        <div>
+                            <div class="name">Проницаемость, мД</div>
+                            <div class="value-lab">Лаборатория: ~120 мД (5 недель)</div>
+                        </div>
+                        <div class="value-digital" id="permeability-result">--</div>
+                    </li>
+                </ul>
+                <div class="experiments">
+                    <h4>🧪 Виртуальные эксперименты</h4>
+                    <button class="exp-btn" id="exp-acid" disabled>Моделирование кислотной обработки <span class="status"></span></button>
+                    <button class="exp-btn" id="exp-pressure" disabled>Расчет модуля упругости <span class="status"></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const uploadBtn = document.getElementById('upload-btn');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const fileInput = document.getElementById('file-input');
+    const coreImage = document.getElementById('core-image');
+    const overlay = document.getElementById('processing-overlay');
+    const progressBar = document.getElementById('progress-bar-inner');
+    const statusText = document.getElementById('processing-status');
+    const porosityResultEl = document.getElementById('porosity-result');
+    const permeabilityResultEl = document.getElementById('permeability-result');
+    const expAcidBtn = document.getElementById('exp-acid');
+    const expPressureBtn = document.getElementById('exp-pressure');
+
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    // 1. Логика загрузки файла
+    uploadBtn.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            coreImage.src = e.target.result;
+            // Сброс и подготовка к анализу
+            porosityResultEl.textContent = '--';
+            permeabilityResultEl.textContent = '--';
+            analyzeBtn.style.display = 'block';
+            analyzeBtn.disabled = false;
+            expAcidBtn.disabled = true;
+            expPressureBtn.disabled = true;
+            expAcidBtn.querySelector('.status').textContent = '';
+            expPressureBtn.querySelector('.status').textContent = '';
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // 2. Логика анализа
+    analyzeBtn.addEventListener('click', async () => {
+        analyzeBtn.disabled = true;
+        overlay.style.display = 'flex';
+
+        // Шаг 1: Сегментация
+        statusText.textContent = '1/3 Сегментация изображения...';
+        progressBar.style.width = '0%';
+        await sleep(100);
+        progressBar.style.width = '33%';
+        await sleep(2000);
+
+        // Шаг 2: Расчет пористости
+        statusText.textContent = '2/3 Расчет объема пор...';
+        progressBar.style.width = '66%';
+        const porosity = 15 + Math.random() * 10;
+        await sleep(1500);
+        
+        // Шаг 3: Моделирование проницаемости
+        statusText.textContent = '3/3 Моделирование потока жидкости (LBM)...';
+        progressBar.style.width = '90%';
+        const permeability = porosity * 5 + Math.random() * 50;
+        await sleep(3000);
+        
+        // Отображение результатов
+        progressBar.style.width = '100%';
+        statusText.textContent = 'Анализ завершен!';
+        await sleep(500);
+        
+        porosityResultEl.textContent = porosity.toFixed(1) + '%';
+        permeabilityResultEl.textContent = permeability.toFixed(0) + ' мД';
+        
+        overlay.style.display = 'none';
+        
+        // Активация экспериментов
+        expAcidBtn.disabled = false;
+        expPressureBtn.disabled = false;
+        expAcidBtn.querySelector('.status').textContent = 'Запустить';
+        expPressureBtn.querySelector('.status').textContent = 'Запустить';
+    });
+    
+    // 3. Логика экспериментов
+    expAcidBtn.addEventListener('click', async () => {
+        const statusEl = expAcidBtn.querySelector('.status');
+        statusEl.textContent = 'Расчет...';
+        expAcidBtn.disabled = true;
+        await sleep(2000);
+        
+        const currentPermeability = parseFloat(permeabilityResultEl.textContent);
+        const newPermeability = currentPermeability * (1.2 + Math.random() * 0.3); // Увеличиваем на 20-50%
+        
+        permeabilityResultEl.textContent = newPermeability.toFixed(0) + ' мД';
+        statusEl.textContent = 'Готово ✔';
+        statusEl.style.color = 'var(--green-color)';
+    });
+
+    expPressureBtn.addEventListener('click', async () => {
+        const statusEl = expPressureBtn.querySelector('.status');
+        statusEl.textContent = 'Расчет...';
+        expPressureBtn.disabled = true;
+        await sleep(1500);
+        statusEl.textContent = 'Готово ✔';
+        statusEl.style.color = 'var(--green-color)';
+        // Просто показываем, что эксперимент прошел
+    });
+
+</script>
+
+</body>
+</html>
